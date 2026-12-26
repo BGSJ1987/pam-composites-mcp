@@ -9,7 +9,7 @@ It registers a non-blocking main-thread Win32 timer (on Windows) or runs a polli
 loop to handle JSON File-IPC commands from `pam-composites-mcp` safely on VE's GUI thread.
 """
 
-from __future__ import print_function
+from __future__ import annotations, print_function
 
 import ctypes
 import io
@@ -20,8 +20,27 @@ import time
 import traceback
 from typing import Any, Dict, List, Optional, Tuple
 
+# ESI Visual-Environment 18.0 (`vestr.py`) replaces builtins `str` -> function `ve_str`
+# and `isinstance` -> `veisinstance`; bind the genuine Python `str` type safely here.
+_PY_STR = type("")
+
 _DEFAULT_POLL_MS = 200
 _HEARTBEAT_INTERVAL_SEC = 2.0
+
+for _prev_state in (
+    getattr(sys, "_pam_composites_mcp_bridge_state", None),
+    globals().get("_BRIDGE_STATE"),
+):
+    if isinstance(_prev_state, dict):
+        _old_tid = _prev_state.get("timer_id")
+        if _old_tid is not None and sys.platform == "win32":
+            try:
+                ctypes.windll.user32.KillTimer(0, int(_old_tid))
+            except Exception:
+                pass
+        _prev_state["running"] = False
+        _prev_state["timer_id"] = None
+        _prev_state["timer_proc"] = None
 
 _BRIDGE_STATE: Dict[str, Any] = {
     "running": False,
@@ -31,6 +50,7 @@ _BRIDGE_STATE: Dict[str, Any] = {
     "last_heartbeat": 0.0,
     "processed_count": 0,
 }
+setattr(sys, "_pam_composites_mcp_bridge_state", _BRIDGE_STATE)
 
 
 def get_default_ipc_dir() -> str:
@@ -52,9 +72,9 @@ def _atomic_write_json(target_path: str, data: Dict[str, Any]) -> None:
     parent = os.path.dirname(target_path)
     if parent and not os.path.isdir(parent):
         os.makedirs(parent, exist_ok=True)
-    tmp_path = target_path + ".tmp." + str(os.getpid())
+    tmp_path = target_path + ".tmp." + _PY_STR(os.getpid())
     with open(tmp_path, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, indent=2, default=str)
+        json.dump(data, fh, indent=2, default=_PY_STR)
     os.replace(tmp_path, target_path)
 
 
@@ -85,13 +105,13 @@ def _load_ve_modules() -> Dict[str, Any]:
 
 
 def _safe_json_value(val: Any) -> Any:
-    if val is None or isinstance(val, (bool, int, float, str)):
+    if val is None or isinstance(val, (bool, int, float, _PY_STR)):
         return val
     if isinstance(val, (list, tuple)):
         return [_safe_json_value(v) for v in val]
     if isinstance(val, dict):
-        return {str(k): _safe_json_value(v) for k, v in val.items()}
-    return str(val)
+        return {_PY_STR(k): _safe_json_value(v) for k, v in val.items()}
+    return _PY_STR(val)
 
 
 def _get_ve_summary(mods: Dict[str, Any]) -> Dict[str, Any]:
@@ -159,13 +179,13 @@ def _handle_get_model_info(mods: Dict[str, Any], payload: Dict[str, Any]) -> Dic
                 nb_sub, sub_list = vdb.ModelGetObjectList(model, "OrganizeSubModClass")
                 for s in sub_list[:100]:
                     try:
-                        stages.append(str(vdb.GetStringValue(s, "OrganizeSubModFileName")))
+                        stages.append(_PY_STR(vdb.GetStringValue(s, "OrganizeSubModFileName")))
                     except Exception:
                         pass
                 summary["part_count"] = nb_parts
                 summary["stage_count"] = nb_sub
         except Exception as exc:
-            summary["query_warning"] = str(exc)
+            summary["query_warning"] = _PY_STR(exc)
 
     summary["parts"] = parts
     summary["stages"] = stages
@@ -176,7 +196,7 @@ def _handle_execute_python(
     mods: Dict[str, Any], payload: Dict[str, Any]
 ) -> Tuple[Dict[str, Any], str, str]:
     code = payload.get("code", "")
-    if not isinstance(code, str) or not code.strip():
+    if not isinstance(code, _PY_STR) or not code.strip():
         raise ValueError("Payload 'code' must be a non-empty Python string.")
 
     exec_globals: Dict[str, Any] = {"__builtins__": __builtins__}
@@ -224,7 +244,7 @@ def _handle_export_screenshot(mods: Dict[str, Any], payload: Dict[str, Any]) -> 
             vcmd.ExecuteCommand(cmd_vhm, "Fit")
             vcmd.Quit(cmd_vhm)
         except Exception as exc:
-            warnings.append("Fit view warning: " + str(exc))
+            warnings.append("Fit view warning: " + _PY_STR(exc))
 
     # Method 1: ViewerPlugIn command (verified in VisualViewer.py)
     if vcmd is not None and not os.path.isfile(out_abs):
@@ -240,7 +260,7 @@ def _handle_export_screenshot(mods: Dict[str, Any], payload: Dict[str, Any]) -> 
             if os.path.isfile(out_abs):
                 method_used = "ViewerPlugIn.model_image_framebyframe"
         except Exception as exc:
-            warnings.append("ViewerPlugIn export failed: " + str(exc))
+            warnings.append("ViewerPlugIn export failed: " + _PY_STR(exc))
 
     # Method 2: VHostManager ExportImage if available
     if vhm is not None and not os.path.isfile(out_abs):
@@ -253,7 +273,7 @@ def _handle_export_screenshot(mods: Dict[str, Any], payload: Dict[str, Any]) -> 
                         method_used = "VHostManager." + attr
                         break
                 except Exception as exc:
-                    warnings.append("VHostManager." + attr + " failed: " + str(exc))
+                    warnings.append("VHostManager." + attr + " failed: " + _PY_STR(exc))
 
     # Method 3: Pillow ImageGrab fallback on Windows
     if not os.path.isfile(out_abs):
@@ -265,7 +285,7 @@ def _handle_export_screenshot(mods: Dict[str, Any], payload: Dict[str, Any]) -> 
             if os.path.isfile(out_abs):
                 method_used = "PIL.ImageGrab"
         except Exception as exc:
-            warnings.append("PIL.ImageGrab failed: " + str(exc))
+            warnings.append("PIL.ImageGrab failed: " + _PY_STR(exc))
 
     if not os.path.isfile(out_abs):
         raise RuntimeError(
@@ -339,8 +359,8 @@ def process_pending_requests(
         try:
             with open(req_path, "r", encoding="utf-8") as fh:
                 req = json.load(fh)
-            req_id = str(req.get("id") or req_id)
-            action = str(req.get("action") or "")
+            req_id = _PY_STR(req.get("id") or req_id)
+            action = _PY_STR(req.get("action") or "")
             payload = req.get("payload") or {}
 
             if action == "ping":
@@ -372,7 +392,7 @@ def process_pending_requests(
                 "id": req_id,
                 "ok": False,
                 "result": None,
-                "error": str(exc),
+                "error": _PY_STR(exc),
                 "traceback": traceback.format_exc(),
                 "stdout": stdout_str,
                 "stderr": stderr_str,
@@ -473,5 +493,5 @@ def start_bridge(
 if __name__ == "__main__":
     # When executed via Visual-Environment (`File -> Run Session` or `-sessionrun`),
     # register non-blocking Win32 timer on Windows; otherwise run blocking loop if requested.
-    use_blocking = "--blocking" in sys.argv
+    use_blocking = "--blocking" in getattr(sys, "argv", [])
     start_bridge(blocking=use_blocking)

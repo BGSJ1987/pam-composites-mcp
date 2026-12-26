@@ -7,6 +7,9 @@ import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
+
+import pytest
 
 from pam_composites_mcp.config import PamCompositesConfig
 from pam_composites_mcp.ve_bridge import (
@@ -124,6 +127,64 @@ def test_ve_live_bridge_ipc_roundtrip_with_mock_ve_modules(tmp_path: Path) -> No
         assert exec_res["ok"] is True
         assert "hello VE" in exec_res["stdout"]
         assert exec_res["result"]["result"] == {"ctx": "Visual-RTM", "solver": 15}
+    finally:
+        stop_flag.set()
+        t.join(timeout=2.0)
+
+
+def test_ve_live_bridge_handles_esi_vestr_monkeypatch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_ve_str(s: object) -> str:
+        return f"ve:{s}"
+
+    def fake_veisinstance(obj: object, classinfo: Any) -> bool:
+        if classinfo == fake_ve_str:
+            return isinstance(obj, bytes)
+        return isinstance(obj, classinfo)
+
+    monkeypatch.setattr(ve_live_bridge, "str", fake_ve_str, raising=False)
+    monkeypatch.setattr(ve_live_bridge, "isinstance", fake_veisinstance, raising=False)
+
+    ipc_dir = tmp_path / "ipc_vestr"
+    client = VeLiveBridgeClient(ipc_dir)
+    mock_mods = {
+        "VE": SimpleNamespace(GetActiveContext=lambda: "Visual-RTM"),
+        "VistaDb": SimpleNamespace(
+            GetCurrentModel=lambda: "M  @0",
+            GetStringValue=lambda obj, key: (
+                "C:/models/test.vdb" if obj == "M  @0" else "Stage_1"
+            ),
+            GetCurrentSolver=lambda: 15,
+            ModelGetObjectList=lambda model, cls: (
+                (1, ["P1"]) if cls == "FePartClass" else (1, ["Stage_1"])
+            ),
+            GetId=lambda obj: 10,
+        ),
+    }
+
+    stop_flag = threading.Event()
+
+    def _worker() -> None:
+        while not stop_flag.is_set():
+            ve_live_bridge.process_pending_requests(str(ipc_dir), mods=mock_mods)
+            time.sleep(0.02)
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    try:
+        ping = client.ping(timeout_sec=3.0)
+        assert ping["ok"] is True
+        assert ping["result"]["context"] == "Visual-RTM"
+
+        info = client.get_model_info(timeout_sec=3.0)
+        assert info["ok"] is True
+        assert info["result"]["part_count"] == 1
+        assert info["result"]["stages"] == ["Stage_1"]
+
+        exec_res = client.execute_python("result = {'msg': 'ok'}\n", timeout_sec=3.0)
+        assert exec_res["ok"] is True
+        assert exec_res["result"]["result"] == {"msg": "ok"}
     finally:
         stop_flag.set()
         t.join(timeout=2.0)

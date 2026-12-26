@@ -64,9 +64,24 @@ python -m venv .venv
 
 ## 启动 Visual-Environment 实时桥接
 
-1. 打开 Visual-Environment（或 `VisualRTM` / `VisualFORM` / `VisualDistortion`）。
-2. 通过菜单 **File → Run Session** 运行 `src/pam_composites_mcp/ve_plugin/ve_live_bridge.py`（或使用 [`examples/start_ve_bridge.bat`](examples/start_ve_bridge.bat)）。
+1. 打开 Visual-Environment（或 `VisualRTM` / `VisualFORM` / `VisualDistortion`），也可直接运行 [`examples/start_ve_bridge.bat`](examples/start_ve_bridge.bat)。
+2. 手动加载或重载脚本时，在 Visual-RTM / Visual-Environment 18.0 中通过 **Home Page → Execute Session**（或 **File → Execute Session**）选择 `src/pam_composites_mcp/ve_plugin/ve_live_bridge.py`。
 3. 在 MCP 客户端调用 `ve_live_ping` 验证会话连通性。
+
+### 运行环境与兼容性说明（基于 VE 18.0 实测）
+
+- **Windows Job Object / Agent 守护启动**：在受 Job Object 托管的命令行环境中启动交互界面时，应设置 `HOST_BATCH=1` 并以常驻后台任务运行 `Windows-x64\VisualEnvironment.bat`（参数示例：`-activeconfig Trade:CompositesandPlastics -activeapp VisualRTM -sessionrun <ve_live_bridge.py> -consolelog <log_file>`，**不要**传 `-nodisplay` 或 `-exit`），使 `VisualEnv.bat` 执行 `start /WAIT`，防止母进程退出时误杀 `VisualEnv.exe`。
+- **`vestr.py` 兼容性（`ve_live_execute_python`）**：Visual-Environment 18.0 内置 `vestr.py` 会将 Python 内置 `str` 替换为函数 `ve_str`、将 `isinstance` 替换为 `veisinstance`。`ve_live_bridge.py` 已通过 `_PY_STR = type("")` 与重载前 Win32 `KillTimer` 清理规避该问题；向 `ve_live_execute_python` 提交自定义脚本时，也应使用 `type("")` 替代 `str` 进行类型判断与转换。
+
+---
+
+## Visual-Mesh 脚本与批处理网格划分
+
+当本地具备 `VISUAL_MESH` 授权时，可通过 `ve_live_execute_python`（实时 GUI）或 `ve_run_batch_script`（无头批处理）调用软件内置网格功能：
+
+- **Python 3.8 原生接口**：通过 `VExpMngr.LoadFile` 导入几何；调用 `VCmd.Activate(..., "VMeshModeler.VmmICommandGui", "TopologyMesh")`（`StitchNodes`、`BatchMeshAllFaces`）生成 2D 面网格（`Tria`/`Quad`/`Mixed`，一阶/二阶）；调用 `VMeshMdlr` 生成体网格（`Tetra`/`Penta`/`Hexa`）。
+- **批处理命令行开关**：支持 `-batch_mesh`、`-param_file`、`-elem_qual_file`、`-tetra_mesh`。
+- **适用边界**：优先使用中性格式（STEP `.stp`/`.step`、IGES `.igs`/`.iges`、STL `.stl`）并放置于纯英文路径（专有 CAD 格式依赖独立转换器许可）；存在严重破面缺陷的几何或全结构化多块六面体网格通常需先清理几何或交互切分拓扑。
 
 ---
 

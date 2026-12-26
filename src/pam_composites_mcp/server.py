@@ -85,8 +85,16 @@ def get_ve_bridge_setup() -> dict[str, Any]:
         "active_heartbeat": hb,
         "instructions": [
             "1. Open Visual-Environment (or Visual-RTM / Visual-FORM / Visual-Distortion).",
-            f"2. Run session script via File -> Run Session: {script_path}",
+            (
+                "2. Load the live bridge via Home Page -> Execute Session "
+                f"(or File -> Execute Session): {script_path}"
+            ),
             "3. Verify connection using the `ve_live_ping` tool.",
+            (
+                "4. When launching Visual-Environment GUI from a Job-Object-managed shell, "
+                "set HOST_BATCH=1 (without -nodisplay or -exit) and run VisualEnvironment.bat "
+                "in a persistent daemon task so VisualEnv.exe stays open."
+            ),
         ],
     }
 
@@ -462,6 +470,25 @@ def resource_cli_reference() -> str:
 - `-sessionrun <script.py>`: Execute Python 3.8 session script
 - `-consolelog <log_file>`: Write console output to file
 - `-exit`: Exit after session finishes
+
+## 4. Visual-Environment Interactive GUI & Live Bridge (`Windows-x64/VisualEnvironment.bat`)
+- `-activeconfig Trade:CompositesandPlastics`
+- `-activeapp VisualRTM|VisualFORM|VisualDistortion|VisualMesh`
+- `-sessionrun <ve_live_bridge.py>`: Auto-register the live Win32 timer bridge on startup
+- `-consolelog <log_file>`: Capture session console output (omit `-nodisplay` and `-exit`)
+- Job-Object / daemon runners: set `HOST_BATCH=1` so `VisualEnv.bat` runs `start /WAIT` and
+  keeps `VisualEnv.exe` alive until the GUI exits.
+- VE 18.0 `vestr.py` caveat: embedded Python replaces builtins `str` -> `ve_str` and
+  `isinstance` -> `veisinstance`; use `type("")` in `ve_live_execute_python` scripts for
+  `isinstance(..., type(""))` checks and string conversions.
+
+## 5. Visual-Mesh Scripted & Batch Meshing
+- Batch flags (`Visual-Mesh`): `-batch_mesh`, `-param_file`, `-elem_qual_file`, `-tetra_mesh`
+- Python APIs (`ve_live_execute_python` / `VEBatch.bat`):
+  - `VExpMngr.LoadFile` to import CAD/mesh geometry
+  - `VCmd.Activate(..., "VMeshModeler.VmmICommandGui", "TopologyMesh")` (`StitchNodes`,
+    `BatchMeshAllFaces`) for 2D shell/surface meshing
+  - `VMeshMdlr` helpers for solid elements (`Tetra`, `Penta`, `Hexa`)
 """
 
 

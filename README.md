@@ -75,9 +75,24 @@ Or run directly via your virtual environment Python: `python -m pam_composites_m
 
 To connect the MCP server to an interactive Visual-Environment GUI session:
 
-1. Open Visual-Environment (or `VisualRTM` / `VisualFORM` / `VisualDistortion`).
-2. In the VE menu, open **File → Run Session** and select `src/pam_composites_mcp/ve_plugin/ve_live_bridge.py` (or launch via [`examples/start_ve_bridge.bat`](examples/start_ve_bridge.bat)).
+1. Open Visual-Environment (or `VisualRTM` / `VisualFORM` / `VisualDistortion`), or launch via [`examples/start_ve_bridge.bat`](examples/start_ve_bridge.bat).
+2. In Visual-RTM / Visual-Environment 18.0, load `src/pam_composites_mcp/ve_plugin/ve_live_bridge.py` via **Home Page → Execute Session** (or **File → Execute Session**) when attaching manually or reloading the bridge.
 3. Call `ve_live_ping` from your MCP client to verify connection.
+
+### Runtime & Job-Object Notes (Verified on VE 18.0)
+
+- **Persistent GUI launch under Windows Job Objects / agent runners**: Launch `Windows-x64\VisualEnvironment.bat` inside a persistent daemon process with `HOST_BATCH=1` (and **without** `-nodisplay` or `-exit`), passing `-activeconfig Trade:CompositesandPlastics -activeapp VisualRTM -sessionrun <ve_live_bridge.py> -consolelog <log_file>`. Setting `HOST_BATCH=1` makes `VisualEnv.bat` use `start /WAIT` so `VisualEnv.exe` is not killed when the parent shell returns.
+- **`vestr.py` compatibility (`ve_live_execute_python`)**: Visual-Environment 18.0 monkey-patches Python builtins `str` → function `vestr.ve_str` and `isinstance` → `vestr.veisinstance`. `ve_live_bridge.py` binds `_PY_STR = type("")` internally and cleans up prior Win32 timers (`KillTimer`) on session reload; custom scripts sent via `ve_live_execute_python` should similarly use `type("")` instead of `str` in `isinstance(...)` checks.
+
+---
+
+## Visual-Mesh Scripting & Batch Meshing
+
+When a `VISUAL_MESH` license feature is available, you can drive Visual-Environment meshing either interactively via `ve_live_execute_python` or headlessly via `ve_run_batch_script` / `Visual-Mesh` CLI switches:
+
+- **Python 3.8 APIs**: Use `VExpMngr.LoadFile` to import CAD/mesh geometry, `VCmd.Activate(..., "VMeshModeler.VmmICommandGui", "TopologyMesh")` (`StitchNodes`, `BatchMeshAllFaces`) for 2D shell/surface meshing (`Tria`, `Quad`, `Mixed`; linear or quadratic), and `VMeshMdlr` helpers for 3D solid elements (`Tetra`, `Penta`, `Hexa`).
+- **Batch CLI flags**: `-batch_mesh`, `-param_file`, `-elem_qual_file`, and `-tetra_mesh`.
+- **Practical boundaries**: Prefer neutral STEP (`.stp`/`.step`), IGES (`.igs`/`.iges`), or STL (`.stl`) files on ASCII paths (proprietary CAD importers require dedicated translator licenses); severely defective geometry or structured multi-block hexahedral meshes may require geometry cleanup or interactive topological splitting.
 
 ---
 
