@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "pam-composites": {
+      "command": "pam-composites-mcp",
+      "args": ["--transport", "stdio"],
+      "env": {
+        "PAM_COMPOSITES_HOME": "C:\\Program Files\\ESI Group\\PAM-COMPOSITES\\2022.0",
+        "VISUAL_ENVIRONMENT_HOME": "C:\\Program Files\\ESI Group\\Visual-Environment\\18.0"
+      }
+    }
+  }
+}

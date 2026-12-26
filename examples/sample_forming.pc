@@ -1,0 +1,55 @@
+$===============================================================================
+$ Minimal synthetic PAM-FORM / PAM-DISTORTION deck sample for testing
+$===============================================================================
+INPUTVERSION 2022
+SOLVER CRASH
+ANALYSIS EXPLICIT
+UNIT MM KG MS KELVIN
+RESTARTFILES -1
+DATACHECK NO
+TITLE /  Sample Composite Forming Model
+$
+RUNEND/
+ TIME        10.0
+END_RUNEND
+$
+OCTRL /
+ TIME_HISTORY POINT        100
+ CONTOUR_PLOT STATE         10
+ PRTOUTPUT CYCLE           500
+END_OCTRL
+$
+TCTRL /
+ INITIAL                0.0
+ INIT_MASS_SCALE  1.0000e-4
+END_TCTRL
+$
+$#         IDPRT   ATYPE   IDMAT IDVAMAT IDTHMAT  IDPMATIDNUMPAR
+PART  /        1   SHELL       1       0       0       0       0
+NAME Composite_Blank
+       0.0
+        1.
+END_PART
+$
+$#         IDMAT   MATYP             RHO   ISINT    ISHG  ISTRAT   IFROZ
+MATER /        1     140         1.55E-6       0       0       1       0
+$# BLANK                                                     QVM THERMAL   IDMPD
+                                                              1.       0       0
+NAME Woven_CF_Epoxy
+$#       E   SIGMA_Y       NUE     ALPHA       HGM       HGW       HGQ        As
+      65.0      0.50       0.3      0.01      0.01      0.01      0.01  0.833333
+$
+$#         IDPLY    ITYP             RHO FAILINP                     KSI
+PLY   /        1       9          1.55E-6      0
+NAME Ply_0deg
+$#   E11RB     E22RB     E33RB
+      65.0      65.0       8.0
+$
+$#         IDNOD               X               Y               Z
+NODE  /        1             0.0             0.0             0.0
+NODE  /        2            10.0             0.0             0.0
+NODE  /        3            10.0            10.0             0.0
+NODE  /        4             0.0            10.0             0.0
+SHELL /        1       1       1       2       3       4
+$
+ENDDATA

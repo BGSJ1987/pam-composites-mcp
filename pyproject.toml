@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pam-composites-mcp"
+version = "0.1.0"
+description = "MCP (Model Context Protocol) server for ESI PAM-COMPOSITES (PAM-RTM, PAM-FORM, PAM-DISTORTION) and Visual-Environment"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "PAM-COMPOSITES MCP Contributors" }
+]
+keywords = [
+  "mcp",
+  "model-context-protocol",
+  "pam-composites",
+  "pam-rtm",
+  "pam-form",
+  "pam-distortion",
+  "visual-environment",
+  "esi",
+  "composites",
+  "fea",
+  "cae",
+  "erfh5",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Intended Audience :: Manufacturing",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering",
+]
+dependencies = [
+  "mcp>=1.2.0",
+  "pydantic>=2.6.0",
+  "h5py>=3.10.0",
+  "numpy>=1.26.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-asyncio>=0.23",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+pam-composites-mcp = "pam_composites_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+exclude = ["src/pam_composites_mcp/ve_plugin/ve_live_bridge.py"]
